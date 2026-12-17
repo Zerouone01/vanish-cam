@@ -3,10 +3,10 @@
 Thanos Snap ("The Blip") 3D Real-Color Ash-Dust Particle Sampler for VanishCam v4.0.
 Architecture:
   - At snap trigger (or reverse-blip reassembly), samples up to 7,000 chunky Blender 3D Ash Flakes
-    AND 14,000 fine volumetric dust motes DIRECTLY from Yaroslav's live segmented silhouette (`mask > 0.35`).
+    AND 14,000 fine volumetric dust motes DIRECTLY from the user's live segmented silhouette (`mask > 0.35`).
   - Every single particle inherits:
       * Exact 3D world position aligned pixel-for-pixel with the live person UV at z = -2.0
-      * Exact REAL live RGB color sampled from Yaroslav's skin, hair, glasses, and hoodie!
+      * Exact REAL live RGB color sampled from the user's skin, hair, glasses, and hoodie!
       * Exact directional crack-wave detachment threshold `t_detach` matching BASE_FS's Thanos erosion shader!
       * Randomized 3D tumble axis, angular speed, wind drift vector, and curl-noise phase seeds.
   - All 21,000 particles are uploaded ONCE per trigger to GPU VBOs, and then simulated at 150+ FPS

@@ -22,6 +22,7 @@ import math
 import os
 import queue
 import struct
+import shutil
 import subprocess
 import sys
 import threading
@@ -37,7 +38,12 @@ from thor_sim import ThorLightningSim
 from sukuna_sim import SukunaSlashSim
 from vision import Segmenter, HandSeal, EyeTracker, VisionWorker
 
-BASE = str(__import__("pathlib").Path(__file__).resolve().parent)
+def _resource_base() -> str:
+    if getattr(sys, "frozen", False):
+        return getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
+    return os.path.dirname(os.path.abspath(__file__))
+
+BASE = _resource_base()
 SFX_DIR = os.path.join(BASE, "sfx")
 
 QUALITY = {
@@ -60,11 +66,20 @@ def play_sfx(filename: str, enabled: bool = True):
     if not enabled:
         return
     path = os.path.join(SFX_DIR, filename)
-    if os.path.exists(path):
-        try:
+    if not os.path.exists(path):
+        return
+    try:
+        if sys.platform == "darwin":
             subprocess.Popen(["/usr/bin/afplay", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except Exception:
-            pass
+        elif sys.platform == "win32":
+            import winsound
+            winsound.PlaySound(path, winsound.SND_FILENAME | winsound.SND_ASYNC)
+        else:
+            player = shutil.which("paplay") or shutil.which("aplay")
+            if player:
+                subprocess.Popen([player, path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        pass
 
 
 def synthetic_scene(w=1280, h=720):
@@ -198,6 +213,8 @@ def run_self_test(out_dir: str):
 
 def activate_macos_foreground():
     """Make Python OpenCV window a genuine macOS foreground app so it ALWAYS receives keyboard focus!"""
+    if sys.platform != "darwin":
+        return
     try:
         objc = ctypes.CDLL(ctypes.util.find_library("objc"))
         ctypes.CDLL("/System/Library/Frameworks/AppKit.framework/AppKit")
@@ -352,8 +369,23 @@ def draw_hud(frame_bgr: np.ndarray, state: str, calib_left: float, seal_prog: fl
 
 
 def open_camera(cam_idx: int, w: int, h: int):
-    cap = cv2.VideoCapture(cam_idx, cv2.CAP_AVFOUNDATION)
-    if not cap.isOpened():
+    if sys.platform == "darwin":
+        backends = [cv2.CAP_AVFOUNDATION, cv2.CAP_ANY]
+    elif sys.platform == "win32":
+        backends = [cv2.CAP_DSHOW, cv2.CAP_MSMF, cv2.CAP_ANY]
+    else:
+        backends = [cv2.CAP_V4L2, cv2.CAP_ANY]
+    cap = None
+    for be in backends:
+        try:
+            c = cv2.VideoCapture(cam_idx, be)
+            if c.isOpened():
+                cap = c
+                break
+            c.release()
+        except Exception:
+            pass
+    if cap is None:
         cap = cv2.VideoCapture(cam_idx)
     if cap.isOpened():
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, w)
@@ -368,7 +400,8 @@ def try_open_vcam(w: int, h: int):
         import pyvirtualcam
         vcam = pyvirtualcam.Camera(width=w, height=h, fps=30, fmt=pyvirtualcam.PixelFormat.RGB)
         return vcam, vcam.device
-    except Exception:
+    except Exception as exc:
+        print(f"[VanishCam] Virtual camera unavailable ({type(exc).__name__}: {exc})")
         return None, "OFF (press O)"
 
 
@@ -754,6 +787,9 @@ def run_bridge(cam_idx: int, quality_key: str, no_vcam: bool, skip_calib: bool):
       - Receives 1-line commands from Swift UI on stdin (`vanish`, `room`, `eyes`, `style`, `quality`, `cam`, `vcam`, `sfx`, `vis 0/1`, `quit`)
     """
     raw_out_fd = os.dup(1)
+    if sys.platform == "win32":
+        import msvcrt
+        msvcrt.setmode(raw_out_fd, os.O_BINARY)
     os.dup2(2, 1)
     sys.stdout = sys.stderr
 
@@ -1204,7 +1240,7 @@ def run_bridge(cam_idx: int, quality_key: str, no_vcam: bool, skip_calib: bool):
                         print("[Thanos] Fully reassembled!")
 
             elif effect_mode == "strange":
-                # Live Sling-Ring fingertip spark stream whenever Yaroslav moves his hand in air!
+                # Live Sling-Ring fingertip spark stream whenever User moves his hand in air!
                 if hand_info is not None and hand_info["tip_uv"] is not None and hand_info["drawing"] and state != "CALIBRATING":
                     tu, tv = hand_info["tip_uv"]
                     vx, vy = hand_info["vel_uv"]
@@ -1213,7 +1249,7 @@ def run_bridge(cam_idx: int, quality_key: str, no_vcam: bool, skip_calib: bool):
                         last_spark_sfx_t = now
                         play_sfx("strange_spark.wav", sfx_on)
 
-                # Live circle-draw preview in READY while Yaroslav traces a circle in the air!
+                # Live circle-draw preview in READY while User traces a circle in the air!
                 if state == "READY" and not triggered:
                     c_prog = hand_info["circle_prog"] if hand_info is not None else 0.0
                     if c_prog > 0.08:
@@ -1308,7 +1344,7 @@ def run_bridge(cam_idx: int, quality_key: str, no_vcam: bool, skip_calib: bool):
                         strange_sim.emit_shock_burst(340)
                         flash_gold = 0.42
                 elif state == "PORTAL_OPEN":
-                    # Alive roaring burning portal behind Yaroslav with steady spark showers!
+                    # Alive roaring burning portal behind User with steady spark showers!
                     pulse = 1.0 + 0.025 * math.sin(now * 6.0)
                     strange_sim.radius = strange_sim.target_radius * pulse
                     strange_sim.draw_arc = 1.0
@@ -1454,7 +1490,7 @@ def run_bridge(cam_idx: int, quality_key: str, no_vcam: bool, skip_calib: bool):
                         flash_cyan = 0.26
                     thor_bolts = thor_sim.step_and_build(now, palms, body_arcs=True, bifrost_bolts=False, rain_active=True)
                 elif state == "DISAPPEARING":
-                    # 0.0..0.75s: Blazing prismatic Bifrost column sweeps Yaroslav skyward -> 0.75..1.15s: beam shuts off, rune glows!
+                    # 0.0..0.75s: Blazing prismatic Bifrost column sweeps User skyward -> 0.75..1.15s: beam shuts off, rune glows!
                     if el < 0.75:
                         u = el / 0.75
                         dissolve = u * u * (3.0 - 2.0 * u)

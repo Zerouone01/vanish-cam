@@ -15,5 +15,4 @@ build/
 *.egg-info/
 models/
 sfx/
-assets/*.png
 vanishcam_test/

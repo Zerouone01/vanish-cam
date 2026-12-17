@@ -9,11 +9,17 @@ Runs natively on Apple Silicon M4 Pro via OpenGL 4.1 Core (Metal backend):
 """
 import math
 import os
+import sys
 import numpy as np
 from PIL import Image
 import moderngl
 
-BASE = str(__import__("pathlib").Path(__file__).resolve().parent)
+def _resource_base() -> str:
+    if getattr(sys, "frozen", False):
+        return getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
+    return os.path.dirname(os.path.abspath(__file__))
+
+BASE = _resource_base()
 ASSETS = os.path.join(BASE, "assets")
 
 
@@ -445,7 +451,7 @@ void main() {
         float bg_mix = max(mask_cover * (1.0 - person_vis), smoothstep(0.90, 0.995, u_dissolve));
         vec3 col = mix(cam_col, plate_col, clamp(bg_mix, 0.0, 1.0));
 
-        // 2. Dark cinematic Nordic thunderstorm lighting behind Yaroslav + electric blue rim on silhouette!
+        // 2. Dark cinematic Nordic thunderstorm lighting behind User + electric blue rim on silhouette!
         if (storm_a > 0.005) {
             float fg_now = mask_cover * person_vis;
             vec3 storm_bg = col * vec3(0.42, 0.54, 0.80);
@@ -453,7 +459,7 @@ void main() {
             storm_bg += vec3(0.04, 0.12, 0.24) * cloud_n * (1.0 - fg_now);
             col = mix(col, storm_bg, storm_a * (1.0 - fg_now * 0.62));
 
-            // Electric cyan storm rim light along Yaroslav's real shoulders & hair!
+            // Electric cyan storm rim light along the user's real shoulders & hair!
             float sil_rim = smoothstep(0.08, 0.45, raw_mask) * (1.0 - smoothstep(0.45, 0.88, raw_mask));
             col += vec3(0.28, 0.82, 1.0) * sil_rim * person_vis * storm_a * 0.62;
         }
@@ -533,7 +539,7 @@ void main() {
         }
     }
 
-    // 4. Malevolent Shrine dark crimson Torii backdrop BEHIND Yaroslav with live 3D head parallax!
+    // 4. Malevolent Shrine dark crimson Torii backdrop BEHIND User with live 3D head parallax!
     vec3 bg_col = mix(texture(u_cam, tuv).rgb, plate_col, clamp(mask_cov * (1.0 - p_vis) + smoothstep(0.86, 0.99, u_dissolve), 0.0, 1.0));
     if (shrine_a > 0.005) {
         vec2 sh_uv = vec2(
@@ -547,10 +553,10 @@ void main() {
         bg_col = mix(bg_col, shrine_tex, shrine_a);
     }
 
-    // Warm dark-crimson backlight rim hugging Yaroslav's real shoulders inside the Shrine!
+    // Warm dark-crimson backlight rim hugging the user's real shoulders inside the Shrine!
     float s_rim = smoothstep(0.08, 0.44, s_mask) * (1.0 - smoothstep(0.46, 0.88, s_mask));
     s_cam += vec3(0.95, 0.10, 0.12) * s_rim * shrine_a * 0.65;
-    // Slight moody cinematic contrast grade on Yaroslav inside the dark Shrine so he sits naturally in the world!
+    // Slight moody cinematic contrast grade on User inside the dark Shrine so he sits naturally in the world!
     if (shrine_a > 0.01) {
         s_cam = mix(s_cam, s_cam * vec3(1.04, 0.88, 0.88), shrine_a * 0.32);
     }
@@ -1184,7 +1190,7 @@ out vec4 fragColor;
 
 void main() {
     // True 3D depth occlusion: sparks emitted behind portal plane (-1.92) stay behind body,
-    // while sparks flying forward toward camera (-1.82+) OR from Yaroslav's fingertip pass IN FRONT!
+    // while sparks flying forward toward camera (-1.82+) OR from the user's fingertip pass IN FRONT!
     float occ = 1.0;
     if (u_behind_person > 0.5) {
         float front_factor = smoothstep(-1.90, -1.78, v_depth_z);
@@ -1307,7 +1313,11 @@ class Renderer:
         self.msaa = msaa
         self.motion_samples = max(1, motion_samples)
 
-        self.ctx = moderngl.create_standalone_context(require=410)
+        try:
+            self.ctx = moderngl.create_standalone_context(require=410)
+        except Exception as exc:
+            print(f"[Renderer] OpenGL 4.1 Core unavailable ({exc}), falling back to default context...")
+            self.ctx = moderngl.create_standalone_context()
         self.ctx.gc_mode = "auto"
 
         # Fullscreen quad + unit billboard quad for 3D spark streaks

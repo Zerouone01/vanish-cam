@@ -75,7 +75,7 @@ class SukunaSlashSim:
         })
 
     def spawn_hand_flick_slash(self, now: float, u: float, v_gl: float, vx: float, vy: float):
-        """Instant live Dismantle slash ripping across the screen along Yaroslav's hand swipe!"""
+        """Instant live Dismantle slash ripping across the screen along the user's hand swipe!"""
         ang = math.atan2(vy, vx * self.aspect)
         self.slice_angle = ang
         self.flick_slice = 1.0

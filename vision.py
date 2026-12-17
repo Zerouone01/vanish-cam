@@ -14,6 +14,7 @@ MediaPipe Tasks VIDEO-Mode Vision Engine + Async Background Worker for VanishCam
 from collections import deque
 import math
 import os
+import sys
 import threading
 import time
 import cv2
@@ -22,7 +23,17 @@ import mediapipe as mp
 from mediapipe.tasks import python as mp_python
 from mediapipe.tasks.python import vision as mp_vision
 
-BASE = str(__import__("pathlib").Path(__file__).resolve().parent)
+def _resource_base() -> str:
+    if getattr(sys, "frozen", False):
+        return getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
+    return os.path.dirname(os.path.abspath(__file__))
+
+BASE = _resource_base()
+
+def _read_model_bytes(path: str) -> bytes:
+    """Read MediaPipe model into memory so non-ASCII/Cyrillic Windows paths never break C++ loader."""
+    with open(path, "rb") as fh:
+        return fh.read()
 MODELS = os.path.join(BASE, "models")
 
 
@@ -35,7 +46,7 @@ class Segmenter:
         model_path = multi_path if self.is_multiclass else os.path.join(MODELS, "selfie_segmenter_landscape.tflite")
 
         opts = mp_vision.ImageSegmenterOptions(
-            base_options=mp_python.BaseOptions(model_asset_path=model_path),
+            base_options=mp_python.BaseOptions(model_asset_buffer=_read_model_bytes(model_path)),
             running_mode=mp_vision.RunningMode.VIDEO,
             output_confidence_masks=True,
             output_category_mask=False,
@@ -86,7 +97,7 @@ class HandSeal:
         self.aspect = aspect
         opts = mp_vision.HandLandmarkerOptions(
             base_options=mp_python.BaseOptions(
-                model_asset_path=os.path.join(MODELS, "hand_landmarker.task")
+                model_asset_buffer=_read_model_bytes(os.path.join(MODELS, "hand_landmarker.task"))
             ),
             running_mode=mp_vision.RunningMode.VIDEO,
             num_hands=2,
@@ -467,7 +478,7 @@ class EyeTracker:
         self.aspect = aspect
         opts = mp_vision.FaceLandmarkerOptions(
             base_options=mp_python.BaseOptions(
-                model_asset_path=os.path.join(MODELS, "face_landmarker.task")
+                model_asset_buffer=_read_model_bytes(os.path.join(MODELS, "face_landmarker.task"))
             ),
             running_mode=mp_vision.RunningMode.VIDEO,
             num_faces=1,

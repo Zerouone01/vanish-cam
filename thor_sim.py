@@ -3,10 +3,10 @@
 Thor God of Thunder 3D Fractal Lightning & Bifrost Particle Engine for VanishCam v5.0.
 Builds real-time 3D electric segments (packed as oriented glowing plasma ribbons, reusing the GPU streak shader
 or dedicated lightning ribbon shader!) for:
-  1. Live interactive branching 3D lightning jumping directly between Yaroslav's two real palms!
+  1. Live interactive branching 3D lightning jumping directly between the user's two real palms!
   2. Crackling fingertip sparks when one hand is raised!
   3. Sky-to-body thunderbolts + crawling shoulder electricity arcs during Thor Awakening (`STORM_ACTIVE`)!
-  4. Slanted 3D storm rain streaks blowing across the background behind Yaroslav!
+  4. Slanted 3D storm rain streaks blowing across the background behind User!
   5. Bifrost prismatic energy shower sparks!
 """
 import math

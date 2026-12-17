@@ -65,7 +65,7 @@ class StrangePortalSim:
         return idx
 
     def emit_fingertip(self, u: float, v_gl: float, vx_uv: float, vy_uv: float, count: int = 24, boost: float = 1.0):
-        """Emit crackling golden Sling-Ring sparks directly from Yaroslav's moving fingertip in 3D!"""
+        """Emit crackling golden Sling-Ring sparks directly from the user's moving fingertip in 3D!"""
         if count <= 0:
             return
         idx = self._alloc_indices(count)
